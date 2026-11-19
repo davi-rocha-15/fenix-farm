@@ -13,7 +13,7 @@ const testEnv = {
   BACKUP_MARKER_PATH: "/tmp/fenix-test-missing-marker",
 };
 
-const alias = { "@": path.resolve(__dirname, "src") };
+const alias = { "@": path.resolve(import.meta.dirname, "src") };
 
 export default defineConfig({
   resolve: { alias },
@@ -37,6 +37,7 @@ export default defineConfig({
           env: testEnv,
           // One shared database: run files one after another.
           fileParallelism: false,
+          globalSetup: ["tests/integration/global-setup.ts"],
           setupFiles: ["tests/integration/setup.ts"],
         },
       },

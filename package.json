@@ -9,9 +9,11 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
+    "seed:admin": "tsx --env-file-if-exists=.env scripts/seed-admin.ts"
   },
   "dependencies": {
+    "better-auth": "^1.7.25",
     "drizzle-orm": "^0.45.4",
     "next": "15.5.29",
     "pg": "^8.23.1",
@@ -27,6 +29,7 @@
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.11",
     "tailwindcss": "^4",
+    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.0"
   },
