@@ -32,6 +32,8 @@ restart_policy() {
   docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' "$(docker compose ps -q "$1")"
 }
 
+command -v docker >/dev/null || fail "docker is not installed on this machine"
+docker compose version >/dev/null 2>&1 || fail "the docker compose plugin is missing"
 [ -f .env ] || fail ".env not found (see docs/ops/deploy.md)"
 
 step "compose file is valid"
