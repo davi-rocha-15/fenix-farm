@@ -1,0 +1,20 @@
+[Unit]
+Description=Fenix 3D - backup do banco para o Google Drive
+Documentation=file:///opt/fenix-farm/docs/ops/backup.md
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# Runs as root: it needs docker, /var/lib/fenix and /var/log, and uses root's
+# rclone config (/root/.config/rclone/rclone.conf, created with `sudo rclone config`).
+WorkingDirectory=/opt/fenix-farm
+Environment=TZ=America/Bahia
+# Optional overrides, e.g. RCLONE_REMOTE=gdrive:outra-pasta
+EnvironmentFile=-/etc/fenix-backup.env
+ExecStart=/opt/fenix-farm/scripts/backup.sh
+# Stay out of the way of the app and Obico.
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=30min

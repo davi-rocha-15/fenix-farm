@@ -1,0 +1,11 @@
+[Unit]
+Description=Fenix 3D - backup diario as 03:17 (horario da Bahia)
+
+[Timer]
+OnCalendar=*-*-* 03:17:00 America/Bahia
+# If the server was off at 03:17 (power cut), run as soon as it is back.
+Persistent=true
+Unit=fenix-backup.service
+
+[Install]
+WantedBy=timers.target
