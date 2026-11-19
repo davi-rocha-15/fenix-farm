@@ -15,8 +15,9 @@ export const e2eEnv = {
 
 export default defineConfig({
   testDir: "./e2e",
-  // e2e/public-url.spec.ts runs only against a real deployment (PUBLIC_URL).
-  testIgnore: process.env.PUBLIC_URL ? [] : ["**/public-url.spec.ts"],
+  // With PUBLIC_URL, only the deployment check runs (the other specs need the
+  // seeded test database). Without it, public-url.spec.ts skips itself.
+  testMatch: process.env.PUBLIC_URL ? "public-url.spec.ts" : undefined,
   fullyParallel: false,
   workers: 1,
   timeout: 60_000,
@@ -26,6 +27,8 @@ export default defineConfig({
   use: {
     baseURL: process.env.PUBLIC_URL ?? baseURL,
     trace: "retain-on-failure",
+    // Only for exercising a local HTTPS proxy with a self-signed certificate.
+    ignoreHTTPSErrors: process.env.PUBLIC_URL_INSECURE === "1",
   },
   projects: [
     { name: "mobile", use: { ...devices["Pixel 7"] } },
