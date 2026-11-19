@@ -6,12 +6,12 @@ import { NextResponse, type NextRequest } from "next/server";
 export function middleware(request: NextRequest) {
   if (getSessionCookie(request)) return NextResponse.next();
 
-  const loginUrl = request.nextUrl.clone();
-  loginUrl.pathname = "/login";
-  loginUrl.search = "";
+  // Behind Tailscale the server sees its internal address (localhost:3000), so
+  // request.nextUrl cannot be used to build the redirect: the login must open
+  // on the public origin the browser is using, which is BETTER_AUTH_URL.
+  const origin = process.env.BETTER_AUTH_URL ?? request.nextUrl.origin;
+  const loginUrl = new URL("/login", origin);
   loginUrl.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search);
-  // Next turns same-origin middleware redirects into a relative Location, so
-  // this also works behind the Tailscale proxy.
   return NextResponse.redirect(loginUrl);
 }
 
