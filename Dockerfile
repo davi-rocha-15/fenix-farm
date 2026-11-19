@@ -1,18 +1,20 @@
-# syntax=docker/dockerfile:1
+# Plain Dockerfile syntax on purpose: no BuildKit-only features, so it builds
+# with whatever builder a stock Ubuntu Docker install provides.
 
-# ---- base: Node 22 LTS with pnpm from corepack (version pinned in package.json)
+# ---- base: Node 22 LTS with the pnpm version pinned in package.json
 FROM node:22-alpine AS base
-ENV PNPM_HOME=/pnpm \
-    PATH=/pnpm:$PATH \
-    NEXT_TELEMETRY_DISABLED=1 \
-    COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-RUN corepack enable
+ENV NEXT_TELEMETRY_DISABLED=1
+# pnpm straight from npm, not corepack: corepack's bundled signing keys can lag
+# behind new pnpm releases and fail the build.
+COPY package.json /tmp/package.json
+RUN npm install -g "$(node -p 'require("/tmp/package.json").packageManager')" \
+ && rm /tmp/package.json
 
 # ---- deps: install from the lockfile only
 FROM base AS deps
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile
+RUN pnpm install --frozen-lockfile
 
 # ---- build: Next standalone output + bundled ops scripts
 FROM base AS build
@@ -43,7 +45,8 @@ COPY --from=build --chown=fenix:fenix /app/.next/static ./.next/static
 COPY --from=build --chown=fenix:fenix /app/public ./public
 COPY --from=build --chown=fenix:fenix /app/drizzle ./drizzle
 COPY --from=build --chown=fenix:fenix /app/dist-scripts ./scripts
-COPY --chown=fenix:fenix --chmod=755 scripts/entrypoint.sh ./entrypoint.sh
+COPY --chown=fenix:fenix scripts/entrypoint.sh ./entrypoint.sh
+RUN chmod 0755 ./entrypoint.sh
 
 USER fenix
 EXPOSE 3000

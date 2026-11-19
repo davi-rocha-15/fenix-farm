@@ -16,7 +16,7 @@ Tempo estimado: 40 minutos na primeira vez.
 
 ```bash
 sudo apt update
-sudo apt install -y docker.io docker-compose-v2 rsync curl rclone
+sudo apt install -y docker.io docker-compose-v2 docker-buildx rsync curl rclone
 sudo systemctl enable --now docker
 sudo usermod -aG docker $USER
 ```
@@ -25,7 +25,10 @@ Saia e entre de novo no SSH (para o grupo `docker` valer) e confira:
 
 ```bash
 docker compose version
+docker buildx version
 ```
+
+As duas linhas devem mostrar uma versão. O `docker-buildx` é necessário porque o `docker compose` recente usa ele para construir a imagem. Se o `apt` não encontrar algum desses pacotes na sua versão do Ubuntu, instale o Docker pelo repositório oficial (docs.docker.com/engine/install/ubuntu), que já traz os dois plugins.
 
 O `systemctl enable docker` faz o Docker subir sozinho quando o servidor liga. Junto com o `restart: unless-stopped` do `docker-compose.yml`, o sistema volta sozinho depois de uma queda de energia.
 
