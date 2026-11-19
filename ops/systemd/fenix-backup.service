@@ -4,6 +4,9 @@ Documentation=file:///opt/fenix-farm/docs/ops/backup.md
 Wants=network-online.target
 After=network-online.target docker.service
 Requires=docker.service
+# Retries (below) stop after 5 attempts in 4 hours; the next try is the next 03:17.
+StartLimitIntervalSec=4h
+StartLimitBurst=5
 
 [Service]
 Type=oneshot
@@ -14,6 +17,9 @@ Environment=TZ=America/Bahia
 # Optional overrides, e.g. RCLONE_REMOTE=gdrive:outra-pasta
 EnvironmentFile=-/etc/fenix-backup.env
 ExecStart=/opt/fenix-farm/scripts/backup.sh
+# A failed run (Drive or network hiccup) is tried again 15 minutes later.
+Restart=on-failure
+RestartSec=15min
 # Stay out of the way of the app and Obico.
 Nice=10
 IOSchedulingClass=idle

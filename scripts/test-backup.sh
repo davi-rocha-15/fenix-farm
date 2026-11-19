@@ -58,13 +58,24 @@ SQL
 
 backup() {
   RCLONE_REMOTE=${RCLONE_REMOTE_OVERRIDE:-$REMOTE} BACKUP_MARKER_PATH=$MARKER DB_EXEC=${DB_EXEC_OVERRIDE:-$DB_UP} \
+    BACKUP_DB_WAIT=${BACKUP_DB_WAIT_OVERRIDE:-2} BACKUP_DB_POLL=1 \
     bash scripts/backup.sh >> "$WORK/run.log" 2>&1
 }
 
 restore() {
-  RCLONE_REMOTE=$REMOTE DB_EXEC=$DB_UP APP_STOP_CMD=true APP_START_CMD=true \
+  RCLONE_REMOTE=$REMOTE DB_EXEC=$DB_UP APP_STOP_CMD=true APP_START_CMD=${APP_START_OVERRIDE:-true} \
     bash scripts/restore.sh "$@" >> "$WORK/run.log" 2>&1
 }
+
+# A database that refuses its first two commands, like Postgres still starting
+# while the server boots (the catch-up backup after a power cut runs then).
+cat > "$WORK/starting-db.sh" <<EOF
+#!/usr/bin/env bash
+n=\$(cat "$WORK/starting-count" 2>/dev/null || echo 0)
+echo \$((n + 1)) > "$WORK/starting-count"
+if [ "\$n" -lt 2 ]; then echo "the database system is starting up" >&2; exit 1; fi
+exec $DB_UP "\$@"
+EOF
 
 remote_dumps() { find "$WORK/remote" -name 'fenix-*.sql.gz' | sort; }
 user_count() { echo 'select count(*) from "user";' | sql; }
@@ -117,6 +128,13 @@ BACKUP_TMPDIR="$WORK/does-not-exist" backup; rc=$?
 check "exits non-zero" test "$rc" -ne 0
 check "marker unchanged" test "$(cat "$MARKER")" = "$KNOWN"
 
+echo "4b. database still starting (catch-up backup right after a reboot)"
+echo "$KNOWN" > "$MARKER"
+rm -f "$WORK/starting-count"
+BACKUP_DB_WAIT_OVERRIDE=10 DB_EXEC_OVERRIDE="bash $WORK/starting-db.sh" backup; rc=$?
+check "waits for the database and exits 0" test "$rc" -eq 0
+check "marker updated" test "$(cat "$MARKER")" != "$KNOWN"
+
 echo "5. restore asks for confirmation"
 echo "nao" | restore "$(basename "$new_dump")"; rc=$?
 check "refuses without typing RESTAURAR" test "$rc" -ne 0
@@ -124,9 +142,18 @@ check "database untouched" test "$(user_count)" = "$before"
 
 echo "6. restore into an empty database"
 reset_scratch_db
-restore "$(basename "$new_dump")" --yes; rc=$?
+APP_START_OVERRIDE="touch $WORK/app-started-ok" restore "$(basename "$new_dump")" --yes; rc=$?
 check "exits 0" test "$rc" -eq 0
 check "user count equals the count before the backup ($before)" test "$(user_count 2>/dev/null)" = "$before"
+check "app started again" test -e "$WORK/app-started-ok"
+
+echo "7. a restore that fails midway leaves the app stopped"
+# Passes the integrity checks (valid gzip, completion trailer) but breaks while loading.
+printf 'create table partial (id int);\nselect no_such_function();\n-- PostgreSQL database dump complete\n' \
+  | gzip > "$WORK/remote/fenix-2026-01-01T0000.sql.gz"
+APP_START_OVERRIDE="touch $WORK/app-started-bad" restore fenix-2026-01-01T0000.sql.gz --yes; rc=$?
+check "exits non-zero" test "$rc" -ne 0
+check "app is not started on a half-loaded database" test ! -e "$WORK/app-started-bad"
 
 sql postgres <<< "drop database if exists $TEST_DB with (force);" >/dev/null
 

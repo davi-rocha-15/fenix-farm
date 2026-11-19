@@ -63,12 +63,17 @@ fi
 
 # 3. Stop the app, recreate the database, load the dump, start the app
 #    (its entrypoint re-applies any newer migrations).
+#    If anything fails from here on, the app stays STOPPED: starting it on a
+#    half-loaded database would let people write into it and the nightly
+#    backup would copy that broken state.
 "${APP_STOP[@]}"
-trap '"${APP_START[@]}" || true; rm -rf "$STAGE"' EXIT
+trap 'rm -rf "$STAGE"; echo "A RESTAURAÇÃO FALHOU: o app ficou parado para não rodar sobre um banco incompleto. Rode o restore de novo (ou com outro backup). Para religar mesmo assim: docker compose start app" >&2' EXIT
 
 "${DB_EXEC_CMD[@]}" sh -c '
   dropdb -U "$POSTGRES_USER" --if-exists --force "$POSTGRES_DB" &&
   createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
 gzip -dc "$FILE" | "${DB_EXEC_CMD[@]}" sh -c 'psql -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > /dev/null
 
+trap 'rm -rf "$STAGE"' EXIT
+"${APP_START[@]}"
 echo "restaurado: $SOURCE"

@@ -13,6 +13,7 @@
 #   BACKUP_MARKER_PATH  success marker, default /var/lib/fenix/last-backup
 #   BACKUP_LOG          log file, default /var/log/fenix-backup.log
 #   BACKUP_TMPDIR       where the dump is staged, default /var/tmp
+#   BACKUP_DB_WAIT      seconds to wait for Postgres to accept connections, default 300
 #   DB_EXEC             how to run a command next to Postgres,
 #                       default "docker compose exec -T db" (tests override it)
 # shellcheck disable=SC2016  # the sh -c snippets expand inside the container
@@ -23,6 +24,8 @@ RCLONE_REMOTE=${RCLONE_REMOTE:-gdrive:fenix-backups}
 MARKER=${BACKUP_MARKER_PATH:-/var/lib/fenix/last-backup}
 LOG=${BACKUP_LOG:-/var/log/fenix-backup.log}
 TMP_ROOT=${BACKUP_TMPDIR:-/var/tmp}
+DB_WAIT=${BACKUP_DB_WAIT:-300}
+DB_POLL=${BACKUP_DB_POLL:-5}
 RETENTION=30d
 read -r -a DB_EXEC_CMD <<< "${DB_EXEC:-docker compose exec -T db}"
 
@@ -35,6 +38,19 @@ trap 'log "FAILED (line $LINENO): backup not completed; marker left unchanged"' 
 
 NAME="fenix-$(date +%Y-%m-%dT%H%M).sql.gz"
 log "start $NAME → $RCLONE_REMOTE"
+
+# 0. After a power cut this runs while Docker is still bringing Postgres up:
+#    wait for it (bounded) instead of failing the catch-up backup.
+waited=0
+until "${DB_EXEC_CMD[@]}" sh -c 'pg_isready -q -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > /dev/null 2>&1; do
+  if [ "$waited" -ge "$DB_WAIT" ]; then
+    log "FAILED: database not ready after ${DB_WAIT}s; marker left unchanged"
+    exit 1
+  fi
+  sleep "$DB_POLL"
+  waited=$((waited + DB_POLL))
+done
+[ "$waited" -gt 0 ] && log "database ready after ${waited}s"
 
 STAGE=$(mktemp -d "$TMP_ROOT/fenix-backup.XXXXXX")
 FILE="$STAGE/$NAME"

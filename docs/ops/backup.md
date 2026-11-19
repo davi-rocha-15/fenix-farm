@@ -14,7 +14,9 @@ Todo dia às 03:17 (horário da Bahia) o systemd roda `scripts/backup.sh`, que:
 
 Se qualquer passo falhar, o script termina com erro e **não** atualiza essa data. O registro de cada execução fica em `/var/log/fenix-backup.log`.
 
-Se o servidor estiver desligado às 03:17 (queda de energia), o backup roda assim que ele voltar.
+Se o servidor estiver desligado às 03:17 (queda de energia), o backup roda assim que ele voltar. Nesse momento o Postgres ainda pode estar subindo; o script espera até 5 minutos por ele antes de desistir.
+
+Se uma execução falhar (Drive fora do ar, internet caiu), o systemd tenta de novo 15 minutos depois, até 5 vezes em 4 horas. Depois disso, só na próxima madrugada.
 
 ## 1. Conectar o rclone ao Google Drive
 
