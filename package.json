@@ -11,7 +11,9 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
     "seed:admin": "tsx --env-file-if-exists=.env scripts/seed-admin.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "icons": "tsx scripts/generate-icons.ts",
+    "build:scripts": "node scripts/build-scripts.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -37,6 +39,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.11",
+    "esbuild": "0.28.2",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5",

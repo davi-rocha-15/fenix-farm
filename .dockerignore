@@ -1,0 +1,21 @@
+# Secrets: Next copies .env into .next/standalone, so it must never be in the build context.
+.env
+.env.*
+!.env.example
+
+# Local state and build output
+.git
+.claude
+.superpowers
+node_modules
+.next
+dist-scripts
+coverage
+test-results
+playwright-report
+
+# Not needed in the image
+docs
+e2e
+tests
+*.md
