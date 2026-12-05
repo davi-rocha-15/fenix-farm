@@ -131,3 +131,27 @@ export async function listLowStock(): Promise<
   }
   return result;
 }
+
+/** Manual stock out of a non-filament material (use, loss or correction). */
+export async function registerMaterialOut(input: {
+  materialId: string;
+  quantity: Decimal.Value;
+  reason: "consumption" | "loss" | "adjustment_out";
+  locationId?: string;
+  note?: string;
+  userId: string;
+}): Promise<void> {
+  await withTx(async (tx) => {
+    const [m] = await tx.select({ kind: material.kind }).from(material).where(eq(material.id, input.materialId));
+    if (!m) throw new NotFoundError("Insumo");
+    if (m.kind === "filament") throw new DomainError("Filamento sai pelo rolo: use a tela de rolos");
+    await recordMovement(tx, {
+      item: { type: "material", materialId: input.materialId },
+      from: input.locationId ?? LOCATION_WAREHOUSE_ID,
+      quantity: input.quantity,
+      reason: input.reason,
+      note: input.note,
+      userId: input.userId,
+    });
+  });
+}
