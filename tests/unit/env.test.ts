@@ -20,3 +20,13 @@ test("rejects short secret", () => {
 test("defaults TZ to America/Bahia", () => {
   expect(parseEnv(base).TZ).toBe("America/Bahia");
 });
+
+test("strips trailing slash from TRUSTED_ORIGINS and BETTER_AUTH_URL", () => {
+  const e = parseEnv({
+    ...base,
+    TRUSTED_ORIGINS: "https://fenix.tail1.ts.net/, http://localhost:3000/",
+    BETTER_AUTH_URL: "https://fenix.tail1.ts.net/",
+  });
+  expect(e.TRUSTED_ORIGINS).toEqual(["https://fenix.tail1.ts.net", "http://localhost:3000"]);
+  expect(e.BETTER_AUTH_URL).toBe("https://fenix.tail1.ts.net");
+});

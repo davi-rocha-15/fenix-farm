@@ -79,6 +79,15 @@ Confira com `cat .env`:
 
 A linha `DATABASE_URL` pode ficar como está: em produção o `docker-compose.yml` monta o endereço do banco a partir de `POSTGRES_PASSWORD`.
 
+**Atenção: `POSTGRES_PASSWORD` só vale na primeira subida**, quando o volume do banco é criado. Trocar o valor no `.env` depois **não** muda a senha do banco, e o app passa a não conectar. Para trocar a senha mais tarde, mude-a primeiro dentro do banco e só então no `.env`:
+
+```bash
+NOVA=$(openssl rand -hex 24)
+docker compose exec db psql -U fenix -d fenix -c "ALTER USER fenix PASSWORD '$NOVA';"
+sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$NOVA|" .env
+docker compose up -d app
+```
+
 Guarde uma cópia do `.env` num lugar seguro (gerenciador de senhas). Sem ele, os backups continuam válidos, mas as sessões e a senha do banco precisam ser recriadas.
 
 ## 5. Subir o sistema
@@ -107,6 +116,16 @@ unset SENHA
 ```
 
 Resposta esperada: `admin created: seu-email@exemplo.com (id ...)`. Assim a senha não fica no histórico do terminal.
+
+**Esqueceu a senha do admin?** O mesmo script troca a senha e encerra as sessões abertas dessa conta:
+
+```bash
+read -rs -p "Nova senha (mínimo 10 caracteres): " SENHA; echo
+docker compose exec app node scripts/seed-admin.mjs --reset-password --email seu-email@exemplo.com --password "$SENHA"
+unset SENHA
+```
+
+Resposta esperada: `password reset: seu-email@exemplo.com`.
 
 ## 7. Teste de reinício (smoke test)
 
