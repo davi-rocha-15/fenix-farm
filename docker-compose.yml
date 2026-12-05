@@ -1,0 +1,48 @@
+# Production stack on the Ubuntu server: `docker compose up -d --build`
+# Budget (spec §4): app + db under ~1.5 GB at rest. No other services here.
+services:
+  app:
+    build: .
+    image: fenix-farm:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://fenix:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/fenix
+      BACKUP_MARKER_PATH: /var/lib/fenix/last-backup
+    ports:
+      # Loopback only: the outside world reaches the app through Tailscale Funnel.
+      - "127.0.0.1:3000:3000"
+    volumes:
+      # The host's backup job writes the marker; the app only reads it.
+      - /var/lib/fenix:/var/lib/fenix:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fenix
+      POSTGRES_DB: fenix
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      TZ: America/Bahia
+    # No `ports`: Postgres is reachable only inside the compose network.
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
