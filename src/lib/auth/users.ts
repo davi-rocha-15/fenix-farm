@@ -36,3 +36,19 @@ export async function getSession(headers: Headers): Promise<{ user: SessionUser 
   if (!isRole(role)) return null;
   return { user: { id, role, name } };
 }
+
+/**
+ * Sets a new password for an existing account (forgotten admin password).
+ * Server-side only: run through scripts/seed-admin.ts --reset-password.
+ * Existing sessions of that user are revoked.
+ */
+export async function resetPassword(email: string, newPassword: string): Promise<void> {
+  const parsed = newUserSchema.shape.password.safeParse(newPassword);
+  if (!parsed.success) throw new Error(`Invalid password: must have at least 10 characters`);
+  const ctx = await auth.$context;
+  const found = await ctx.internalAdapter.findUserByEmail(email.toLowerCase());
+  if (!found) throw new Error(`user not found: ${email}`);
+  const hash = await ctx.password.hash(newPassword);
+  await ctx.internalAdapter.updatePassword(found.user.id, hash);
+  await ctx.internalAdapter.deleteUserSessions(found.user.id);
+}
